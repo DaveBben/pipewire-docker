@@ -1,48 +1,88 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-
-CFG_DIR="$HOME/.config/pipewire/pipewire.conf.d"
-
-###############################################################################
-# Environment & D-Bus
-###############################################################################
+# PART 1: EXECUTED AS ROOT #####################################################
 export DISABLE_RTKIT=y
-mkdir -p "$XDG_RUNTIME_DIR" /run/dbus
+echo "Starting system D-Bus as root..."
+dbus-daemon --system --fork --nopidfile
 
-dbus-daemon --system --fork 
+# Determine user and group IDs
+# Fallback to default ID if not specified during runetime
+USER_ID=${PUID:-1000}
+GROUP_ID=${PGID:-1000}
+AUDIO_GROUP_ID=${AUDIO_GID:-29} # 29 is 'audio' in Debian
+APP_USER=appuser
+
+# Create user and groups dynamically if they don't exist
+if ! getent group "${AUDIO_GROUP_ID}" >/dev/null; then
+    groupadd -g "${AUDIO_GROUP_ID}" audio
+fi
+if ! getent group "${GROUP_ID}" >/dev/null; then
+    groupadd -g "${GROUP_ID}" "${APP_USER}"
+fi
+if ! id -u "${APP_USER}" >/dev/null 2>&1; then
+    useradd --shell /bin/bash --uid "${USER_ID}" --gid "${GROUP_ID}" -G audio --create-home "${APP_USER}"
+fi
+
+# Always make sure the user is in the audio group
+usermod -aG audio "${APP_USER}"
+
+# Fix permissions: Give the new user ownership of their home and runtime dirs
+echo "Setting permissions for user ${USER_ID}..."
+chown -R "${USER_ID}:${GROUP_ID}" "/home/${APP_USER}"
+chown -R "${USER_ID}:${GROUP_ID}" "${XDG_RUNTIME_DIR}"
+
+# Export variables so the sub-shell run by gosu can see them
+export AUTO_LINK_SOURCE="${AUTO_LINK_SOURCE:-}"
+export AUTO_LINK_TARGET="${AUTO_LINK_TARGET:-}"
+
+# PART 2: SWITCH TO NON-ROOT USER AND EXECUTE THE REST ########################
+
+echo "Switching to user ${USER_ID}:${GROUP_ID} to start PipeWire and application..."
+
+# This single command now switches user and runs all subsequent logic
+exec gosu "${APP_USER}" bash -c '
+set -euo pipefail
+
+# Start user-level D-Bus session
 eval "$(dbus-launch --sh-syntax)"
-export DBUS_SESSION_BUS_ADDRESS
 
-###############################################################################
-# Start PipeWire stack
-###############################################################################
-pipewire & 
+# Start PipeWire stack in the background
+echo "[entrypoint] PipeWire stack launched"
+pipewire &
 wireplumber &
 pipewire-pulse &
-echo "[entrypoint] PipeWire stack launched"
 
-
-###############################################################################
-#  Handle Autolink
-###############################################################################
-AUTO_LINK_SOURCE="${AUTO_LINK_SOURCE:-}"
-AUTO_LINK_TARGET="${AUTO_LINK_TARGET:-}"
-
+# Handle Autolink
 if [[ -n "${AUTO_LINK_SOURCE}" && -n "${AUTO_LINK_TARGET}" ]]; then
   echo "[entrypoint] Waiting for WirePlumber graph to link ${AUTO_LINK_SOURCE} → ${AUTO_LINK_TARGET} …"
-  for i in {1..30}; do
-    sleep 1
-    if pw-cli ls | grep -q "${AUTO_LINK_TARGET}"; then
-      pw-link "${AUTO_LINK_SOURCE}" "${AUTO_LINK_TARGET}" && \
-      echo "[entrypoint] Linked ${AUTO_LINK_SOURCE} → ${AUTO_LINK_TARGET}"
+  
+  # Wait up to 60 seconds for BOTH nodes to appear
+  for i in {1..60}; do
+    # Check if both source and target are listed by pw-cli
+    if pw-cli ls | grep "${AUTO_LINK_SOURCE}"; then
+      echo "[entrypoint] Node found. Attempting to link..."
+      # the sleep is a bit hackish but seems to make it stable
+      sleep 5
+      if pw-link "${AUTO_LINK_SOURCE}" "${AUTO_LINK_TARGET}"; then
+        echo "[entrypoint] Successfully linked ${AUTO_LINK_SOURCE} → ${AUTO_LINK_TARGET}"
+        break # Exit the loop on success
+      else
+        echo "[entrypoint] Nodes found, but link failed. Will retry..."
+      fi
+    fi
+    
+    # If we are on the last iteration and it still has not worked, print an error.
+    if [ "$i" -eq 60 ]; then
+      echo "[entrypoint] ERROR: Timed out waiting to link nodes." >&2
       break
     fi
+    
+    sleep 1
   done
 fi
 
-
-###############################################################################
-# Hand off to CMD
-###############################################################################
+# Hand off to the container'"'"'s CMD
+echo "[entrypoint] Handing off to CMD: $@"
 exec "$@"
+' -- "$@"

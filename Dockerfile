@@ -21,29 +21,24 @@ RUN --mount=type=cache,target=/var/cache/apt \
     # 1) normal Bookworm packages
     apt-get install -y --no-install-recommends \
         pipewire-audio wireplumber pipewire-pulse alsa-utils rtkit \
-        dbus-x11 tini && \
+        dbus-x11 tini gosu && \
     # 2) Trixie-only packages
     apt-get install -y --no-install-recommends -t trixie \
         libroc0.4 roc-toolkit-tools libpipewire-0.3-modules && \
     apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
 
-# drop root
-ARG  APP_USER=pipeuser
-ARG  APP_UID=1000
-RUN groupadd --gid ${APP_UID} ${APP_USER} \
- &&  useradd  --uid ${APP_UID} --gid ${APP_UID} --create-home --shell /usr/sbin/nologin ${APP_USER}
-
-# Runtime directories & minimal state 
 ENV  XDG_RUNTIME_DIR=/tmp/runtime
-RUN mkdir -p ${XDG_RUNTIME_DIR} /run/dbus && \
-    chown -R ${APP_USER}:${APP_USER} ${XDG_RUNTIME_DIR} /run/dbus
+RUN mkdir -p ${XDG_RUNTIME_DIR} /run/dbus
 
-# User Home setup
-WORKDIR /home/${APP_USER}
-RUN mkdir -p /home/${APP_USER}/.config/pipewire/pipewire.conf.d && \
-    chown -R ${APP_USER}:${APP_USER} /home/${APP_USER}/.config
-COPY --chown=${APP_USER}:${APP_USER} --chmod=755 entrypoint.sh /usr/local/bin/entrypoint.sh
+# Create default user which can be overridden
+ARG APP_USER=appuser
+ARG APP_UID=1000
+RUN groupadd --gid ${APP_UID} ${APP_USER} \
+    && useradd --uid ${APP_UID} --gid ${APP_UID} --create-home --shell /bin/bash ${APP_USER} \
+    && mkdir -p /run/dbus
+
+COPY --chmod=755 entrypoint.sh /usr/local/bin/entrypoint.sh
 
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/entrypoint.sh"]
 
