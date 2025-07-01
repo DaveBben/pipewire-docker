@@ -89,6 +89,7 @@ services:
       - PUID=${UID}
       - PGID=${GID}
       - AUDIO_GID=${AUDIO_GID}
+      - PIPEWIRE_RUNTIME_DIR=/run/pipewire
     ports:
       - "10001:10001/udp"
       - "10002:10002/udp"

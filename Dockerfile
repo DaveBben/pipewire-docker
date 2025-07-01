@@ -28,9 +28,6 @@ RUN --mount=type=cache,target=/var/cache/apt \
     apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
 
-ENV  XDG_RUNTIME_DIR=/tmp/runtime
-RUN mkdir -p ${XDG_RUNTIME_DIR} /run/dbus
-
 # Create default user which can be overridden
 ARG APP_USER=appuser
 ARG APP_UID=1000

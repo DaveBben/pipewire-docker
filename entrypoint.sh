@@ -2,6 +2,15 @@
 set -euo pipefail
 
 # PART 1: EXECUTED AS ROOT #####################################################
+
+# Define runtime directories. Use PIPEWIRE_RUNTIME_DIR if set, otherwise default.
+export PIPEWIRE_RUNTIME_DIR="${PIPEWIRE_RUNTIME_DIR:-/run/pipewire}"
+export XDG_RUNTIME_DIR="${PIPEWIRE_RUNTIME_DIR}" # Keep XDG dir in sync for compatibility
+
+# Create runtime directories at startup to ensure they exist
+echo "Ensuring runtime directories exist..."
+mkdir -p "${PIPEWIRE_RUNTIME_DIR}" /run/dbus
+
 export DISABLE_RTKIT=y
 echo "Starting system D-Bus as root..."
 dbus-daemon --system --fork --nopidfile
@@ -13,15 +22,14 @@ GROUP_ID=${PGID:-1000}
 AUDIO_GROUP_ID=${AUDIO_GID:-29} # 29 is 'audio' in Debian
 APP_USER=appuser
 
-# Create user and groups dynamically if they don't exist
+# Modify the default appuser to match the runtime UID and GID.
+echo "Updating 'appuser' to use UID: ${USER_ID} and GID: ${GROUP_ID}..."
+groupmod -o -g "${GROUP_ID}" "${APP_USER}"
+usermod -o -u "${USER_ID}" -g "${GROUP_ID}" "${APP_USER}"
+
+# Ensure the user is in the audio group, creating it if necessary
 if ! getent group "${AUDIO_GROUP_ID}" >/dev/null; then
     groupadd -g "${AUDIO_GROUP_ID}" audio
-fi
-if ! getent group "${GROUP_ID}" >/dev/null; then
-    groupadd -g "${GROUP_ID}" "${APP_USER}"
-fi
-if ! id -u "${APP_USER}" >/dev/null 2>&1; then
-    useradd --shell /bin/bash --uid "${USER_ID}" --gid "${GROUP_ID}" -G audio --create-home "${APP_USER}"
 fi
 
 # Always make sure the user is in the audio group
@@ -41,7 +49,7 @@ export AUTO_LINK_TARGET="${AUTO_LINK_TARGET:-}"
 echo "Switching to user ${USER_ID}:${GROUP_ID} to start PipeWire and application..."
 
 # This single command now switches user and runs all subsequent logic
-exec gosu "${APP_USER}" bash -c '
+exec gosu "${USER_ID}" bash -c '
 set -euo pipefail
 
 # Start user-level D-Bus session
