@@ -83,6 +83,7 @@ services:
     restart: unless-stopped
     volumes:
       - ./pipewire.conf.d:/home/appuser/.config/pipewire/pipewire.conf.d
+      -  pipewire_socket:/run/pipewire
     environment:
       - AUTO_LINK_SOURCE=seed-microphone-mono
       - AUTO_LINK_TARGET=roc-sink
@@ -99,6 +100,9 @@ services:
       - "20003:20003/udp"
     stdin_open: true
     tty: true
+
+volumes:
+  pipewire_socket:
 ```
 
 
