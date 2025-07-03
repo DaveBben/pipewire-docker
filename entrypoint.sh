@@ -65,7 +65,7 @@ pipewire-pulse &
 if [[ -n "${AUTO_LINK_SOURCE}" && -n "${AUTO_LINK_TARGET}" ]]; then
   echo "[entrypoint] Waiting for WirePlumber graph to link ${AUTO_LINK_SOURCE} → ${AUTO_LINK_TARGET} …"
   
-  # Wait up to 60 seconds for BOTH nodes to appear
+  # Wait up to 60 seconds for node
   for i in {1..60}; do
     # Check if both source and target are listed by pw-cli
     if pw-cli ls | grep "${AUTO_LINK_SOURCE}"; then
