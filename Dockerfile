@@ -108,7 +108,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       libpipewire-0.3-0 libpipewire-0.3-modules \
       libspa-0.2-modules \
       libsndfile1 libspeexdsp1 libuv1 libunwind8 \
-      tini dbus-user-session dbus-daemon nano \
+      tini dbus-user-session dbus-daemon \
+      pipewire-pulse libpulse0 pulseaudio-utils \
       pipewire-bin rtkit dbus-x11 tini alsa-utils gosu && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*

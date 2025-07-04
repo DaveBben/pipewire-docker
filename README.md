@@ -107,7 +107,7 @@ volumes:
 
 
 ## Permissions and Entrypoint
-TODO
+The default entry scripts sets up a `dbus-daemon` and sets permissions before using `gosu` to switch to the non-root user.  
 
 ## Building Locally
 
@@ -115,16 +115,6 @@ TODO
 docker build -t pipewire-docker .  
 ```
 
-## Commands Explained
-TODO
-
-## Extending
-
-```dockerfile
-FROM pipewire-docker:latest
-
-CMD ["python3", "main.py"]
-```
 
 ## Credits:
 * [Pipewire](https://pipewire.org)
