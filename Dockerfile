@@ -2,7 +2,6 @@
 FROM debian:12 AS builder
 LABEL org.opencontainers.image.title  = "PipeWire-ROC builder"
 
-
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 ENV  DEBIAN_FRONTEND=noninteractive
 
@@ -12,8 +11,10 @@ ARG ROC_VERSION=v0.4.0
 # -----------------------------------------------------------------------------
 # Build dependencies
 # -----------------------------------------------------------------------------
-RUN --mount=type=cache,target=/var/cache/apt \
-    --mount=type=cache,target=/var/lib/apt \
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    rm -f /var/lib/apt/lists/lock && \
+    rm -f /var/cache/apt/archives/lock && \
+    rm -f /var/lib/dpkg/lock* && \
     apt-get update && \
     apt-get install -y --no-install-recommends \
       build-essential cmake meson ninja-build pkg-config \
@@ -28,7 +29,6 @@ RUN --mount=type=cache,target=/var/cache/apt \
       python3-pip python3-docutils && \
     rm -rf /var/lib/apt/lists/*
 
-
 WORKDIR /src
 
 # -----------------------------------------------------------------------------
@@ -38,29 +38,17 @@ ARG ROC_VERSION=v0.4.0
 ARG ROC_URL=https://github.com/roc-streaming/roc-toolkit/archive/refs/tags
 
 # Download
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
-    apt-get update && \
-    apt-get install -y --no-install-recommends \
-        unzip \
-        curl \
-        ca-certificates \
-        scons && \
-    \
-    curl -fsSL "${ROC_URL}/${ROC_VERSION}.zip" -o /tmp/roc.zip && \
+RUN curl -fsSL "${ROC_URL}/${ROC_VERSION}.zip" -o /tmp/roc.zip && \
     mkdir -p /opt && \
     unzip -q /tmp/roc.zip -d /opt && \
-    rm /tmp/roc.zip && \
-    \
-    rm -rf /var/lib/apt/lists/*
+    rm /tmp/roc.zip
 
-# BUild
+# Build
 RUN SRC_DIR="$(find /opt -maxdepth 1 -type d -name 'roc-toolkit-*')" && \
     cd "${SRC_DIR}" && \
     scons -Q --build-3rdparty=openfec && \
     DESTDIR=/roc-install scons -Q --build-3rdparty=openfec install && \
     \
-    # optional: drop sources after install to save space
     rm -rf "${SRC_DIR}"
 
 # Expose ROC to the system so Meson can find it
@@ -102,7 +90,9 @@ ENV  DEBIAN_FRONTEND=noninteractive
 # Runtime libraries only
 # -----------------------------------------------------------------------------
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    rm -f /var/lib/apt/lists/lock && \
+    rm -f /var/cache/apt/archives/lock && \
+    rm -f /var/lib/dpkg/lock* && \
     apt-get update && \
     apt-get install -y --no-install-recommends \
       libpipewire-0.3-0 libpipewire-0.3-modules \

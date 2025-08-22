@@ -61,35 +61,6 @@ pipewire &
 wireplumber &
 pipewire-pulse &
 
-# Handle Autolink
-if [[ -n "${AUTO_LINK_SOURCE}" && -n "${AUTO_LINK_TARGET}" ]]; then
-  echo "[entrypoint] Waiting for WirePlumber graph to link ${AUTO_LINK_SOURCE} → ${AUTO_LINK_TARGET} …"
-  
-  # Wait up to 60 seconds for node
-  for i in {1..60}; do
-    # Check if both source and target are listed by pw-cli
-    if pw-cli ls | grep "${AUTO_LINK_SOURCE}"; then
-      echo "[entrypoint] Node found. Attempting to link..."
-      # the sleep is a bit hackish but seems to make it stable
-      sleep 5
-      if pw-link "${AUTO_LINK_SOURCE}" "${AUTO_LINK_TARGET}"; then
-        echo "[entrypoint] Successfully linked ${AUTO_LINK_SOURCE} → ${AUTO_LINK_TARGET}"
-        break # Exit the loop on success
-      else
-        echo "[entrypoint] Nodes found, but link failed. Will retry..."
-      fi
-    fi
-    
-    # If we are on the last iteration and it still has not worked, print an error.
-    if [ "$i" -eq 60 ]; then
-      echo "[entrypoint] ERROR: Timed out waiting to link nodes." >&2
-      break
-    fi
-    
-    sleep 1
-  done
-fi
-
 # Hand off to the container'"'"'s CMD
 echo "[entrypoint] Handing off to CMD: $@"
 exec "$@"

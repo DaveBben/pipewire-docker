@@ -15,8 +15,6 @@ docker run --rm -it \
   -p 20001:20001/udp \
   -p 20002:20002/udp \
   -p 20003:20003/udp \
-  -e AUTO_LINK_SOURCE=seed-microphone-mono \
-  -e AUTO_LINK_TARGET=roc-sink \
   -e PUID=$(id -u) \
   -e PGID=$(id -g) \
   -e AUDIO_GID=$(getent group audio | cut -d: -f3) \
@@ -30,23 +28,7 @@ Starting system D-Bus as root...
 Setting permissions for user {PUID}...
 Switching to user {PUID}:{PGID} to start PipeWire and application...
 [entrypoint] PipeWire stack launched
-[entrypoint] Waiting for WirePlumber graph to link seed-microphone-mono → roc-sink
-[entrypoint] Linked seed-microphone-mono → roc-sink
 [entrypoint] Handing off to CMD: bash
-```
-
-
-## Auto-linking Devices (Optional)
-You can automatically link audio devices using the `AUTO_LINK_SOURCE` and `AUTO_LINK_TARGET` environment variables:
-
-```bash
--e AUTO_LINK_SOURCE=seed-microphone-mono
--e AUTO_LINK_TARGET=roc-sink
-```
-This will wait for PipeWire to finish initializing, then it will run:
-
-```bash
-pw-link seed-microphone-mono roc-sink
 ```
 
 ![pw-top screenshot](/pw-top.png)
@@ -85,8 +67,6 @@ services:
       - ./pipewire.conf.d:/home/appuser/.config/pipewire/pipewire.conf.d
       -  pipewire_socket:/run/pipewire
     environment:
-      - AUTO_LINK_SOURCE=seed-microphone-mono
-      - AUTO_LINK_TARGET=roc-sink
       - PUID=${UID}
       - PGID=${GID}
       - AUDIO_GID=${AUDIO_GID}
